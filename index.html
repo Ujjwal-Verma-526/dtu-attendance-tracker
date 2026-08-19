@@ -1,0 +1,753 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1">
+<title>Attendance Tracker — M5</title>
+<style>
+  :root{
+    --bg:#0b0d10;
+    --panel:#14171c;
+    --panel2:#1b1f26;
+    --border:#262b33;
+    --text:#e7eaee;
+    --muted:#8b939f;
+    --green:#3ecf8e;
+    --green-bg:rgba(62,207,142,0.12);
+    --yellow:#eac54f;
+    --yellow-bg:rgba(234,197,79,0.12);
+    --red:#f0555a;
+    --red-bg:rgba(240,85,90,0.12);
+    --accent:#5b8cff;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    background:var(--bg);
+    color:var(--text);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    padding:16px;
+    padding-bottom:60px;
+    max-width:640px;
+    margin:0 auto;
+    -webkit-tap-highlight-color:transparent;
+  }
+  h1{font-size:1.25rem;margin:0 0 2px;}
+  .sub{color:var(--muted);font-size:0.85rem;margin-bottom:18px;}
+  .card{
+    background:var(--panel);
+    border:1px solid var(--border);
+    border-radius:14px;
+    padding:16px;
+    margin-bottom:14px;
+  }
+  .section-title{
+    font-size:0.75rem;
+    text-transform:uppercase;
+    letter-spacing:0.06em;
+    color:var(--muted);
+    margin:0 0 10px;
+    font-weight:600;
+  }
+  /* Overall summary */
+  .summary{
+    display:flex;
+    align-items:baseline;
+    justify-content:space-between;
+    gap:10px;
+  }
+  .summary-count{font-size:2rem;font-weight:700;line-height:1;}
+  .summary-count.red{color:var(--red);}
+  .summary-count.ok{color:var(--green);}
+  .summary-label{color:var(--muted);font-size:0.85rem;}
+
+  /* Date row */
+  .date-row{display:flex;align-items:center;gap:10px;margin-bottom:14px;}
+  .date-row input[type=date]{
+    background:var(--panel2);
+    border:1px solid var(--border);
+    color:var(--text);
+    border-radius:10px;
+    padding:10px 12px;
+    font-size:0.95rem;
+    flex:1;
+    color-scheme:dark;
+  }
+  .weekday-tag{
+    font-size:0.78rem;
+    color:var(--muted);
+    white-space:nowrap;
+  }
+
+  .holiday-toggle{
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    background:var(--panel2);
+    border:1px solid var(--border);
+    border-radius:10px;
+    padding:10px 12px;
+    margin-bottom:14px;
+    cursor:pointer;
+    user-select:none;
+  }
+  .holiday-toggle span{font-size:0.9rem;}
+  .holiday-toggle small{display:block;color:var(--muted);font-size:0.75rem;margin-top:2px;}
+  .switch{
+    width:42px;height:24px;border-radius:999px;background:#333a44;position:relative;flex-shrink:0;transition:background .15s;
+  }
+  .switch.on{background:var(--accent);}
+  .switch::after{
+    content:"";position:absolute;top:2px;left:2px;width:20px;height:20px;border-radius:50%;background:#fff;transition:left .15s;
+  }
+  .switch.on::after{left:20px;}
+
+  .session{
+    background:var(--panel2);
+    border:1px solid var(--border);
+    border-radius:12px;
+    padding:12px;
+    margin-bottom:10px;
+  }
+  .session.disabled{opacity:0.4;}
+  .session-head{display:flex;justify-content:space-between;gap:8px;margin-bottom:10px;}
+  .session-name{font-weight:600;font-size:0.92rem;}
+  .session-sub{color:var(--muted);font-size:0.78rem;margin-top:2px;}
+  .session-time{color:var(--muted);font-size:0.78rem;white-space:nowrap;}
+  .status-btns{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;}
+  .status-btn{
+    border:1px solid var(--border);
+    background:transparent;
+    color:var(--text);
+    padding:9px 4px;
+    border-radius:8px;
+    font-size:0.8rem;
+    cursor:pointer;
+  }
+  .status-btn.active[data-status="attended"]{background:var(--green-bg);border-color:var(--green);color:var(--green);}
+  .status-btn.active[data-status="missed"]{background:var(--red-bg);border-color:var(--red);color:var(--red);}
+  .status-btn.active[data-status="cancelled"]{background:var(--panel);border-color:var(--muted);color:var(--muted);}
+
+  .empty-note{color:var(--muted);font-size:0.85rem;text-align:center;padding:10px 0;}
+
+  .btn{
+    width:100%;
+    background:var(--accent);
+    color:#fff;
+    border:none;
+    border-radius:10px;
+    padding:13px;
+    font-size:0.95rem;
+    font-weight:600;
+    cursor:pointer;
+    margin-top:4px;
+  }
+  .btn.secondary{background:var(--panel2);color:var(--text);border:1px solid var(--border);}
+  .btn:disabled{opacity:0.5;cursor:not-allowed;}
+
+  /* Dashboard cards */
+  .subj-card{
+    background:var(--panel2);
+    border:1px solid var(--border);
+    border-left:4px solid var(--muted);
+    border-radius:10px;
+    padding:12px 14px;
+    margin-bottom:10px;
+  }
+  .subj-card.green{border-left-color:var(--green);}
+  .subj-card.yellow{border-left-color:var(--yellow);}
+  .subj-card.red{border-left-color:var(--red);}
+  .subj-top{display:flex;justify-content:space-between;align-items:baseline;}
+  .subj-name{font-weight:600;font-size:0.92rem;}
+  .subj-pct{font-size:1.15rem;font-weight:700;}
+  .subj-pct.green{color:var(--green);}
+  .subj-pct.yellow{color:var(--yellow);}
+  .subj-pct.red{color:var(--red);}
+  .subj-pct.neutral{color:var(--muted);}
+  .subj-line{color:var(--muted);font-size:0.8rem;margin-top:6px;}
+  .subj-meta{color:var(--muted);font-size:0.72rem;margin-top:4px;}
+
+  /* Log history */
+  .log-day{
+    border:1px solid var(--border);
+    border-radius:10px;
+    padding:10px 12px;
+    margin-bottom:8px;
+    background:var(--panel2);
+  }
+  .log-day-head{display:flex;justify-content:space-between;align-items:center;cursor:pointer;}
+  .log-day-date{font-weight:600;font-size:0.88rem;}
+  .log-day-meta{color:var(--muted);font-size:0.75rem;}
+  .log-day-body{margin-top:10px;display:none;}
+  .log-day-body.open{display:block;}
+  .log-entry{display:flex;justify-content:space-between;align-items:center;padding:6px 0;border-top:1px solid var(--border);font-size:0.82rem;}
+  .log-entry:first-child{border-top:none;}
+  .log-entry-status{font-size:0.72rem;padding:2px 8px;border-radius:999px;}
+  .log-entry-status.attended{background:var(--green-bg);color:var(--green);}
+  .log-entry-status.missed{background:var(--red-bg);color:var(--red);}
+  .log-entry-status.cancelled{background:var(--panel);color:var(--muted);}
+  .log-day-actions{display:flex;gap:8px;margin-top:10px;}
+  .log-day-actions button{
+    flex:1;
+    background:var(--panel);
+    border:1px solid var(--border);
+    color:var(--text);
+    border-radius:8px;
+    padding:8px;
+    font-size:0.78rem;
+    cursor:pointer;
+  }
+  .log-day-actions button.danger{color:var(--red);}
+
+  details.settings summary{cursor:pointer;font-size:0.85rem;color:var(--muted);}
+  .settings-row{display:flex;gap:10px;align-items:center;margin-top:12px;}
+  .settings-row input{
+    background:var(--panel2);
+    border:1px solid var(--border);
+    color:var(--text);
+    border-radius:8px;
+    padding:9px 10px;
+    width:90px;
+    font-size:0.9rem;
+  }
+
+  .toast{
+    position:fixed;bottom:20px;left:50%;transform:translateX(-50%);
+    background:var(--green);color:#04140c;padding:10px 18px;
+    border-radius:999px;font-size:0.85rem;font-weight:600;
+    opacity:0;pointer-events:none;transition:opacity .2s;
+    z-index:200;
+  }
+  .toast.show{opacity:1;}
+</style>
+</head>
+<body>
+
+<h1>Attendance Safety Tracker</h1>
+<div class="sub">Section M5 · Practical Group G2</div>
+
+<div id="summary" class="card summary"></div>
+
+<div class="card">
+  <div class="section-title">Log a Day</div>
+  <div class="date-row">
+    <input type="date" id="dateInput">
+    <span class="weekday-tag" id="weekdayTag"></span>
+  </div>
+  <div class="holiday-toggle" id="holidayToggle">
+    <div>
+      <span>Mark whole day as holiday</span>
+      <small>No classes held — excluded from every subject's count</small>
+    </div>
+    <div class="switch" id="holidaySwitch"></div>
+  </div>
+  <div id="sessionsList"></div>
+  <div id="noSessionsNote" class="empty-note" style="display:none;">No scheduled sessions on this day.</div>
+  <button class="btn" id="submitDayBtn">Submit for this day</button>
+</div>
+
+<div class="card">
+  <div class="section-title">Dashboard</div>
+  <div id="dashboard"></div>
+</div>
+
+<div class="card">
+  <div class="section-title">Logged Days</div>
+  <div id="logHistory"></div>
+  <div id="noLogsNote" class="empty-note" style="display:none;">No days logged yet.</div>
+</div>
+
+<div class="card">
+  <details class="settings">
+    <summary>Settings</summary>
+    <div class="settings-row">
+      <label for="weeksInput" style="font-size:0.85rem;">Weeks remaining in semester</label>
+      <input type="number" id="weeksInput" min="0" step="1">
+    </div>
+    <button class="btn secondary" id="saveWeeksBtn" style="margin-top:14px;">Save</button>
+  </details>
+</div>
+
+<div id="toast" class="toast"></div>
+
+<script>
+(function(){
+  "use strict";
+
+  var STORAGE = {
+    logs: "dtu-att-logs",
+    holidays: "dtu-att-holidays",
+    weeks: "dtu-att-weeks",
+  };
+
+  var SUBJECTS = {
+    ME201: "ME201 EMM",
+    ME203: "ME203 TE II",
+    ME205: "ME205 FM",
+    ME207: "ME207 IE",
+    ME209: "ME209 MOS",
+    ELECTIVE: "Elective",
+  };
+
+  // JS Date.getDay(): Sun=0 ... Sat=6
+  // Lunch is 2:00–3:00 PM daily — not trackable, deliberately excluded.
+  var WEEKLY = {
+    1: [ // Monday
+      {id:"mon-me209-lec", subject:"ME209", label:"Lecture", time:"10:00 AM"},
+      {id:"mon-me201-lec", subject:"ME201", label:"Lecture", time:"11:00 AM"},
+      {id:"mon-me203-prac", subject:"ME203", label:"Practical G2 — DS Nagesh", time:"12:00–2:00 PM"},
+      {id:"mon-me205-lec", subject:"ME205", label:"Lecture", time:"3:00 PM"},
+    ],
+    2: [ // Tuesday
+      {id:"tue-me205-lec", subject:"ME205", label:"Lecture", time:"10:00 AM"},
+      {id:"tue-me207-lec", subject:"ME207", label:"Lecture", time:"11:00 AM"},
+      {id:"tue-me205-prac", subject:"ME205", label:"Practical G2 — Amit Pal", time:"12:00–2:00 PM"},
+      {id:"tue-me201-lec", subject:"ME201", label:"Lecture", time:"3:00 PM"},
+    ],
+    3: [ // Wednesday
+      {id:"wed-me203-lec", subject:"ME203", label:"Lecture", time:"10:00 AM"},
+      {id:"wed-me207-lec", subject:"ME207", label:"Lecture", time:"11:00 AM"},
+      {id:"wed-me207-prac", subject:"ME207", label:"Practical G2 — Ajay Solanki", time:"12:00–2:00 PM"},
+      {id:"wed-me209-lec", subject:"ME209", label:"Lecture", time:"3:00 PM"},
+    ],
+    4: [ // Thursday
+      {id:"thu-me201-lec", subject:"ME201", label:"Lecture", time:"10:00 AM"},
+      {id:"thu-me209-lec", subject:"ME209", label:"Lecture", time:"11:00 AM"},
+      {id:"thu-me209-prac", subject:"ME209", label:"Practical G2 — Rakesh Kumar", time:"12:00–2:00 PM"},
+      {id:"thu-me203-lec", subject:"ME203", label:"Lecture", time:"3:00 PM"},
+      {id:"thu-elective", subject:"ELECTIVE", label:"Elective", time:"4:00–6:00 PM"},
+    ],
+    5: [ // Friday
+      {id:"fri-me203-lec", subject:"ME203", label:"Lecture", time:"10:00 AM"},
+      {id:"fri-me205-lec", subject:"ME205", label:"Lecture", time:"11:00 AM"},
+      {id:"fri-me201-prac", subject:"ME201", label:"Practical G2 — Sushila Rani", time:"12:00–2:00 PM"},
+      {id:"fri-me207-lec", subject:"ME207", label:"Lecture", time:"3:00 PM"},
+    ],
+    0: [], 6: [],
+  };
+
+  var WEEKDAY_NAMES = ["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"];
+
+  // ---------- storage helpers ----------
+  function loadLogs(){
+    try { return JSON.parse(localStorage.getItem(STORAGE.logs)) || {}; }
+    catch(e){ return {}; }
+  }
+  function saveLogs(logs){ localStorage.setItem(STORAGE.logs, JSON.stringify(logs)); }
+
+  function loadHolidays(){
+    try { return JSON.parse(localStorage.getItem(STORAGE.holidays)) || {}; }
+    catch(e){ return {}; }
+  }
+  function saveHolidays(h){ localStorage.setItem(STORAGE.holidays, JSON.stringify(h)); }
+
+  function loadWeeks(){
+    var v = localStorage.getItem(STORAGE.weeks);
+    return v === null ? null : parseFloat(v);
+  }
+  function saveWeeks(n){ localStorage.setItem(STORAGE.weeks, String(n)); }
+
+  // ---------- state ----------
+  var logs = loadLogs();
+  var holidays = loadHolidays();
+  var weeksRemaining = loadWeeks();
+  var currentDate = todayStr();
+  var pendingStatuses = {}; // sessionId -> status, for the currently viewed date (before submit)
+
+  function todayStr(){
+    var d = new Date();
+    return fmtDate(d);
+  }
+  function fmtDate(d){
+    var y = d.getFullYear();
+    var m = String(d.getMonth()+1).padStart(2,"0");
+    var day = String(d.getDate()).padStart(2,"0");
+    return y + "-" + m + "-" + day;
+  }
+  function weekdayOf(dateStr){
+    // parse as local date, not UTC, to avoid off-by-one
+    var parts = dateStr.split("-").map(Number);
+    var d = new Date(parts[0], parts[1]-1, parts[2]);
+    return d.getDay();
+  }
+
+  function showToast(msg){
+    var t = document.getElementById("toast");
+    t.textContent = msg;
+    t.classList.add("show");
+    setTimeout(function(){ t.classList.remove("show"); }, 1600);
+  }
+
+  // ---------- default semester length ----------
+  var DEFAULT_WEEKS_REMAINING = 13;
+  function ensureDefaultWeeks(){
+    if (weeksRemaining === null || isNaN(weeksRemaining)){
+      weeksRemaining = DEFAULT_WEEKS_REMAINING;
+      saveWeeks(weeksRemaining);
+    }
+  }
+  document.getElementById("saveWeeksBtn").addEventListener("click", function(){
+    var v = parseFloat(document.getElementById("weeksInput").value);
+    if (isNaN(v) || v < 0){ showToast("Enter a valid number of weeks"); return; }
+    weeksRemaining = v;
+    saveWeeks(v);
+    showToast("Settings saved");
+    renderAll();
+  });
+
+  // ---------- day view (log a day) ----------
+  var dateInput = document.getElementById("dateInput");
+  var weekdayTag = document.getElementById("weekdayTag");
+  var holidayToggle = document.getElementById("holidayToggle");
+  var holidaySwitch = document.getElementById("holidaySwitch");
+  var sessionsList = document.getElementById("sessionsList");
+  var noSessionsNote = document.getElementById("noSessionsNote");
+
+  dateInput.value = currentDate;
+  dateInput.addEventListener("change", function(){
+    currentDate = dateInput.value || todayStr();
+    pendingStatuses = {};
+    renderDayView();
+  });
+
+  holidayToggle.addEventListener("click", function(){
+    var isHoliday = !!holidays[currentDate];
+    if (isHoliday){
+      delete holidays[currentDate];
+    } else {
+      holidays[currentDate] = true;
+    }
+    saveHolidays(holidays);
+    renderDayView();
+    renderDashboard();
+    renderSummary();
+  });
+
+  function renderDayView(){
+    var wd = weekdayOf(currentDate);
+    weekdayTag.textContent = WEEKDAY_NAMES[wd];
+    var isHoliday = !!holidays[currentDate];
+    holidaySwitch.classList.toggle("on", isHoliday);
+
+    var sessions = WEEKLY[wd] || [];
+    var existingLog = logs[currentDate] || {};
+    sessionsList.innerHTML = "";
+
+    if (sessions.length === 0){
+      noSessionsNote.style.display = "block";
+    } else {
+      noSessionsNote.style.display = "none";
+    }
+
+    sessions.forEach(function(sess){
+      var current = pendingStatuses[sess.id] !== undefined
+        ? pendingStatuses[sess.id]
+        : (existingLog[sess.id] ? existingLog[sess.id].status : null);
+
+      var el = document.createElement("div");
+      el.className = "session" + (isHoliday ? " disabled" : "");
+
+      var head = document.createElement("div");
+      head.className = "session-head";
+      head.innerHTML =
+        '<div><div class="session-name">' + SUBJECTS[sess.subject] + '</div>' +
+        '<div class="session-sub">' + sess.label + '</div></div>' +
+        '<div class="session-time">' + sess.time + '</div>';
+      el.appendChild(head);
+
+      var btnRow = document.createElement("div");
+      btnRow.className = "status-btns";
+      ["attended","missed","cancelled"].forEach(function(status){
+        var b = document.createElement("button");
+        b.type = "button";
+        b.className = "status-btn" + (current === status ? " active" : "");
+        b.dataset.status = status;
+        b.textContent = status.charAt(0).toUpperCase() + status.slice(1);
+        b.disabled = isHoliday;
+        b.addEventListener("click", function(){
+          pendingStatuses[sess.id] = status;
+          renderDayView();
+        });
+        btnRow.appendChild(b);
+      });
+      el.appendChild(btnRow);
+      sessionsList.appendChild(el);
+    });
+  }
+
+  document.getElementById("submitDayBtn").addEventListener("click", function(){
+    var wd = weekdayOf(currentDate);
+    var sessions = WEEKLY[wd] || [];
+    var isHoliday = !!holidays[currentDate];
+
+    if (isHoliday){
+      delete logs[currentDate];
+      saveLogs(logs);
+      showToast("Marked as holiday");
+      pendingStatuses = {};
+      renderAll();
+      return;
+    }
+
+    if (sessions.length === 0){
+      showToast("No sessions to log today");
+      return;
+    }
+
+    var dayLog = logs[currentDate] || {};
+    var any = false;
+    sessions.forEach(function(sess){
+      var status = pendingStatuses[sess.id] !== undefined
+        ? pendingStatuses[sess.id]
+        : (dayLog[sess.id] ? dayLog[sess.id].status : null);
+      if (status){
+        dayLog[sess.id] = { subject: sess.subject, label: sess.label, time: sess.time, status: status };
+        any = true;
+      }
+    });
+
+    if (!any){
+      showToast("Mark at least one session first");
+      return;
+    }
+
+    logs[currentDate] = dayLog;
+    saveLogs(logs);
+    pendingStatuses = {};
+    showToast("Saved");
+    renderAll();
+  });
+
+  // ---------- calculations ----------
+  function weeklyCountsBySubject(){
+    var counts = {};
+    Object.keys(SUBJECTS).forEach(function(s){ counts[s] = 0; });
+    Object.keys(WEEKLY).forEach(function(day){
+      WEEKLY[day].forEach(function(sess){
+        counts[sess.subject] = (counts[sess.subject] || 0) + 1;
+      });
+    });
+    return counts;
+  }
+
+  function heldStatsBySubject(){
+    // attended/missed counts from logs, excluding cancelled + holiday days
+    var stats = {};
+    Object.keys(SUBJECTS).forEach(function(s){ stats[s] = { attended:0, missed:0 }; });
+    Object.keys(logs).forEach(function(date){
+      if (holidays[date]) return;
+      var dayLog = logs[date];
+      Object.keys(dayLog).forEach(function(sessId){
+        var entry = dayLog[sessId];
+        if (entry.status === "attended") stats[entry.subject].attended++;
+        else if (entry.status === "missed") stats[entry.subject].missed++;
+        // cancelled: excluded entirely
+      });
+    });
+    return stats;
+  }
+
+  function computeSubjectStatus(subject){
+    var stats = heldStatsBySubject()[subject];
+    var a = stats.attended, m = stats.missed;
+    var held = a + m;
+    var weeklyCount = weeklyCountsBySubject()[subject];
+    var weeks = weeksRemaining || 0;
+    var R = Math.round(weeklyCount * weeks); // remaining sessions estimate (exact for integer weeks; rounds for fractional)
+
+    var result = { attended:a, missed:m, held:held, remaining:R };
+
+    if (held === 0){
+      result.pct = null;
+      result.color = "neutral";
+      result.message = "No sessions logged yet.";
+      return result;
+    }
+
+    var pct = a / held;
+    result.pct = pct;
+
+    if (pct >= 0.80) result.color = "green";
+    else if (pct >= 0.75) result.color = "yellow";
+    else result.color = "red";
+
+    if (pct >= 0.75){
+      // max additional misses allowed among remaining R, keeping final >= 75%
+      var maxMisses = Math.floor(a + R - 0.75 * (held + R) + 1e-9);
+      maxMisses = Math.max(0, Math.min(R, maxMisses));
+      if (R === 0){
+        result.message = "Semester's scheduled sessions for this subject are done. Final: " + pct2(pct) + "%.";
+      } else if (maxMisses > 0){
+        result.message = "You can miss " + maxMisses + " more and stay at/above 75%.";
+      } else {
+        result.message = "Right at the edge — attend everything remaining to stay above 75%.";
+      }
+      result.maxMisses = maxMisses;
+    } else {
+      // need y consecutive attends with zero misses
+      var yNeeded = Math.ceil(3 * held - 4 * a - 1e-9);
+      yNeeded = Math.max(0, yNeeded);
+      if (yNeeded <= R){
+        result.message = "Attend the next " + yNeeded + " with zero misses to reach 75%.";
+        result.needed = yNeeded;
+      } else {
+        var finalPct = R > 0 ? (a + R) / (held + R) : pct;
+        result.message = "Even attending everything left, you'll end at " + pct2(finalPct) + "% — can't reach 75%.";
+        result.impossible = true;
+      }
+    }
+
+    return result;
+  }
+
+  function pct2(p){
+    return (Math.round(p * 1000) / 10).toFixed(1).replace(/\.0$/, "");
+  }
+
+  // ---------- dashboard ----------
+  function renderDashboard(){
+    var el = document.getElementById("dashboard");
+    el.innerHTML = "";
+    Object.keys(SUBJECTS).forEach(function(subject){
+      var r = computeSubjectStatus(subject);
+      var card = document.createElement("div");
+      card.className = "subj-card " + r.color;
+
+      var pctText = r.pct === null ? "—" : pct2(r.pct) + "%";
+      var pctClass = r.color;
+
+      card.innerHTML =
+        '<div class="subj-top">' +
+          '<div class="subj-name">' + SUBJECTS[subject] + '</div>' +
+          '<div class="subj-pct ' + pctClass + '">' + pctText + '</div>' +
+        '</div>' +
+        '<div class="subj-line">' + r.message + '</div>' +
+        '<div class="subj-meta">' + r.attended + ' attended · ' + r.missed + ' missed · ' + r.remaining + ' sessions left (est.)</div>';
+      el.appendChild(card);
+    });
+  }
+
+  function renderSummary(){
+    var el = document.getElementById("summary");
+    var redCount = 0, tracked = 0;
+    Object.keys(SUBJECTS).forEach(function(subject){
+      var r = computeSubjectStatus(subject);
+      if (r.pct !== null){
+        tracked++;
+        if (r.color === "red") redCount++;
+      }
+    });
+    var countClass = redCount > 0 ? "red" : "ok";
+    var label = tracked === 0
+      ? "No subjects tracked yet — log a day to begin"
+      : (redCount === 0 ? "subjects below 75%" : "subject" + (redCount === 1 ? "" : "s") + " below 75%");
+    el.innerHTML =
+      '<div><div class="summary-count ' + countClass + '">' + redCount + '</div>' +
+      '<div class="summary-label">' + label + '</div></div>';
+  }
+
+  // ---------- log history ----------
+  var openLogDays = {};
+
+  function renderLogHistory(){
+    var el = document.getElementById("logHistory");
+    var note = document.getElementById("noLogsNote");
+    el.innerHTML = "";
+
+    var dates = Object.keys(logs).concat(Object.keys(holidays).filter(function(d){ return !logs[d]; }));
+    dates = Array.from(new Set(dates)).sort().reverse();
+
+    if (dates.length === 0){
+      note.style.display = "block";
+      return;
+    }
+    note.style.display = "none";
+
+    dates.forEach(function(date){
+      var isHoliday = !!holidays[date];
+      var dayLog = logs[date] || {};
+      var entries = Object.keys(dayLog);
+
+      var wrap = document.createElement("div");
+      wrap.className = "log-day";
+
+      var head = document.createElement("div");
+      head.className = "log-day-head";
+      var metaText = isHoliday ? "Holiday — no classes held" : entries.length + " session" + (entries.length===1?"":"s") + " logged";
+      head.innerHTML =
+        '<div><div class="log-day-date">' + date + '</div>' +
+        '<div class="log-day-meta">' + metaText + '</div></div>' +
+        '<div style="color:var(--muted);font-size:0.8rem;">' + (openLogDays[date] ? "▲" : "▼") + '</div>';
+      wrap.appendChild(head);
+
+      var body = document.createElement("div");
+      body.className = "log-day-body" + (openLogDays[date] ? " open" : "");
+
+      if (!isHoliday){
+        entries.forEach(function(sessId){
+          var entry = dayLog[sessId];
+          var row = document.createElement("div");
+          row.className = "log-entry";
+          row.innerHTML =
+            '<span>' + SUBJECTS[entry.subject] + ' — ' + entry.label + '</span>' +
+            '<span class="log-entry-status ' + entry.status + '">' + entry.status + '</span>';
+          body.appendChild(row);
+        });
+      }
+
+      var actions = document.createElement("div");
+      actions.className = "log-day-actions";
+
+      var editBtn = document.createElement("button");
+      editBtn.textContent = "Edit";
+      editBtn.addEventListener("click", function(ev){
+        ev.stopPropagation();
+        currentDate = date;
+        dateInput.value = date;
+        pendingStatuses = {};
+        renderDayView();
+        window.scrollTo({top:0, behavior:"smooth"});
+      });
+      actions.appendChild(editBtn);
+
+      var delBtn = document.createElement("button");
+      delBtn.textContent = "Delete";
+      delBtn.className = "danger";
+      delBtn.addEventListener("click", function(ev){
+        ev.stopPropagation();
+        delete logs[date];
+        delete holidays[date];
+        saveLogs(logs);
+        saveHolidays(holidays);
+        showToast("Deleted");
+        renderAll();
+      });
+      actions.appendChild(delBtn);
+
+      body.appendChild(actions);
+      wrap.appendChild(body);
+
+      head.addEventListener("click", function(){
+        openLogDays[date] = !openLogDays[date];
+        renderLogHistory();
+      });
+
+      el.appendChild(wrap);
+    });
+  }
+
+  // ---------- render all ----------
+  function renderAll(){
+    renderDayView();
+    renderDashboard();
+    renderSummary();
+    renderLogHistory();
+  }
+
+  ensureDefaultWeeks();
+  document.getElementById("weeksInput").value = weeksRemaining;
+  renderAll();
+})();
+</script>
+</body>
+</html>
